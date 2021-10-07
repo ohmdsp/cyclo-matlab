@@ -13,7 +13,7 @@ clear all; close all;
 
 %-Read in fdm test signal mat file
 load fdm_test.mat;
-fsk_c = x;
+fsk_c = x - mean(x);
 td = [0:length(fsk_c)-1]*1/fs;
 
 %-Cyclic frequency to test
@@ -24,7 +24,7 @@ fsk_I = real(fsk_c);
 fsk_Q = imag(fsk_c);
 
 %-Generate AWGN noise
-sigma_w = 1;                           % noise variance from input
+sigma_w = 1000;                           % noise variance from input
 Iwn = sigma_w*randn(1,length(fsk_I));
 Qwn = sigma_w*randn(1,length(fsk_Q));
 wn = Iwn + sqrt(-1)*Qwn;                % complex white gaussian noise
@@ -56,8 +56,8 @@ if plotswitch == 1
     subplot(2,1,2)
     % protect against taking log of zero or negative numbers
     dB_psd = 10*log10( (1/max(ffty_mag)) * ffty_mag + 1.e-10);
-    plot(freq,dB_psd);
-    xlim([-freq_limit,freq_limit]);ylim([-75 10]);grid
+    plot(freq,dB_psd);    
+    xlim([-freq_limit,freq_limit]);ylim([-50 10]);grid
     xlabel('FREQUENCY(Hz)');ylabel('DB');
     title('FSK Signal Spectrum')  
 end
