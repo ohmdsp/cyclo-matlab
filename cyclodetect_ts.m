@@ -8,6 +8,7 @@ function [scd,freqx] = cyclodetect_ts(fs,alpha,M,plotswitch,x,y)
 % An important feature of the second-order cyclostationary statistics is 
 % that they contain the phase information about the original signal, unlike
 % the conventional PSD, which is a real-valued function.
+%
 % Note - important to average the magnitudes, not the complex spectrums
 % (since cannot assume to be coherent unless phase is maintained accross
 % block sizes).
@@ -38,11 +39,11 @@ end
 N = length(x);              % number of samples for input signal
 Ts = 1/fs;                  % sample period
 Nfft = N;                   % FFT block size
-blocksize = floor(N/M);    % block size given smoothing factor M
+blocksize = floor(N/M);     % block size given smoothing factor M
 t = 0:Ts:blocksize*Ts-Ts;           % time index vector
- 
-window = hamming(blocksize)';            % optional window function
+window = hamming(blocksize)';       % optional window function
 scd = zeros(1,Nfft);
+sxxyy = zeros(1,Nfft);
 
 for i = 1:M
     upshft = exp(sqrt(-1)*pi*alpha*t);       
@@ -50,14 +51,18 @@ for i = 1:M
     u = x((i-1)*blocksize+1:i*blocksize).*upshft;   % shift signal up 1/2 cyclic freq
     v = y((i-1)*blocksize+1:i*blocksize).*dnshft;   % shift signal down 1/2 cyclic freq
     scdyx = fftshift(fft(window.*u,Nfft).*conj(fft(window.*v,Nfft)));
-    scd = scd + 1/(M*N*Ts).*abs(scdyx);            % scale the spectral correlation density
+    sxx = fftshift(fft(window.*u,Nfft));
+    syy = fftshift(fft(window.*v,Nfft));
+    sxxyy = sxxyy + 1/(N*Ts)*abs(sxx.*syy);
+    scd = scd + 1/(N*Ts)*abs(scdyx);            % scale the spectral correlation density
+    
 end         
 freqx = -fs/2:fs/(Nfft):fs/2-fs/(Nfft);     % frequency axis vector
 
 %-Generate Plots (optional)
 if plotswitch == 1
     figure
-    scd_mag = scd;
+    scd_mag = 1/M*scd./sqrt(sxxyy); 
     plot(freqx,scd_mag);
     grid on; 
     xlabel('Frequency (Hz)')
