@@ -19,7 +19,7 @@ function r=correlation_sequence(max_lag,bias,x,y)
 %               zero lag is element max_lag + 1
 
 nx = length(x);
-if max_lag > nx, error('Parameter MAX_LAG > length(x).'), end
+if max_lag >= nx, error('max_lag must be less than length(x).'), end
 if nargin < 4
     temp = fft([x;zeros(size(x))]);
     r = fftshift(ifft(real(temp).^2 + imag(temp).^2));

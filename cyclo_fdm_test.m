@@ -1,74 +1,43 @@
 % Script: cyclo_fdm_test.m
 %
-% Script showing cyclic spectrum for multiple FSK signal test file (fdm_test.mat). 
-% User enters baud rate for analysis. Generates single cyclic spectrum
-% (Cyclic Correlation Density (SCD)) from single baud rate input. 
+% The file fdm_test.mat has eight simulated FSK signals side by side in
+% frequency, each with its own symbol rate except for two that share 1000 Hz.
+% The cyclic spectrum at one symbol rate shows which signals have that rate.
 %
-% To Do: add correct calculations for adjusting noise to get desired SNR.
-% 
 % Author: drohm
 %------------------------------------------------------------------------
-%------------------------------------------------------------------------
-clear all; close all;
+clear; close all; clc
 
-%-Read in fdm test signal mat file
-load fdm_test.mat;
-fsk_c = x - mean(x);
-td = [0:length(fsk_c)-1]*1/fs;
+load fdm_test.mat                       % x and fs
+x = x - mean(x);
+fc = [-116 -96 -76 -36 4 44 84 104]*1e3;        % signal frequencies (Hz)
+rb = [800 1800 1200 1600 2400 1000 2000 1000];  % their symbol rates (Hz)
 
-%-Cyclic frequency to test
-alpha = input(['Input baud rate for analysis: ']);
+%-Add noise to set the SNR over the full sample rate
+snr_db = 0;
+pn = mean(abs(x).^2)/10^(snr_db/10);
+x = x + sqrt(pn/2)*(randn(size(x)) + 1i*randn(size(x)));
 
-%-Split out I and Q components of fsk signal
-fsk_I = real(fsk_c);
-fsk_Q = imag(fsk_c);
+M = 16;                                 % blocks averaged
+rates = sort(unique(rb));
 
-%-Generate AWGN noise
-sigma_w = 100;                           % noise variance from input
-Iwn = sigma_w*randn(1,length(fsk_I));
-Qwn = sigma_w*randn(1,length(fsk_Q));
-wn = Iwn + sqrt(-1)*Qwn;                % complex white gaussian noise
+figure
+[S,f] = cyclodetect_ts(fs,0,M,0,x);
+plot(f/1e3,10*log10(S)); grid on; axis tight
+xlabel('Frequency (kHz)'); ylabel('dB/Hz'); title('Power Spectral Density')
 
-%-Add AWGN to complex baseband FSK signal
-sigout = fsk_c + wn;
-
-%-Generate Plots (optional)
-plotswitch=1;
-if plotswitch == 1
-    figure
-    
-    subplot(2,1,1)
-    plot(td,real(sigout))
-    xlim([0 td(end)]);grid
-    xlabel('Time')
-    ylabel('Amplitude')
-    title('FDM Waveform with AWGN')
-   
-    %-Take FFT of FSK signal
-    y = sigout;
-    nfft = 2.^(ceil(log(length(y))/log(2)));
-    ffty = fft(y,nfft);                     
-    ffty_mag = fftshift(abs(ffty));
-    freq_limit = fs/2;
-    freq= -freq_limit:fs/nfft:freq_limit-fs/nfft;
-    
-    %-Plot frequency domain
-    subplot(2,1,2)
-    % protect against taking log of zero or negative numbers
-    dB_psd = 10*log10( (1/max(ffty_mag)) * ffty_mag + 1.e-10);
-    plot(freq,dB_psd);    
-    xlim([-freq_limit,freq_limit]);ylim([-50 10]);grid
-    xlabel('FREQUENCY(Hz)');ylabel('DB');
-    title('FSK Signal Spectrum')  
+figure
+for k = 1:length(rates)
+    [S,f] = cyclodetect_ts(fs,rates(k),M,0,x);
+    S = abs(S);
+    subplot(length(rates),1,k)
+    plot(f/1e3,S/max(S),'LineWidth',1); grid on; axis tight
+    ylabel(sprintf('%d Hz',rates(k)))
+    found = false(size(fc));
+    for m = 1:length(fc)
+        found(m) = max(S(abs(f-fc(m)) < 4000)) > 0.5*max(S);
+    end
+    fprintf('Symbol rate %4d Hz found at:%s kHz\n',rates(k), ...
+            sprintf(' %d',fc(found)/1e3))
 end
-     
-%-Compute frequency smoothed cyclic spectrum for selected baud rate
-M = 8;                         % frequency smoothing factor
-plotswitch = 1;
-x = sigout(1:end);              % input signals (if x & y then compute cross-scd)
-%[scd,freqx] = cyclodetect_fs(fs,alpha,M,plotswitch,x,y);
-
-%-Compute time-smoothed cyclic spectrum for selected baud rate
-[scd,freqx] = cyclodetect_ts(fs,alpha,M,plotswitch,x,y);
-
-
+xlabel('Frequency (kHz)')

@@ -1,82 +1,44 @@
-% Script: cyclo_demo.m
+% Script: cyclo_bpsk_demo.m
 %
-% Demo script showing common cycloprocessing functions and methods.
-% 
+% The basic tools of cyclostationary processing, shown with a BPSK signal.
+%
 % Author: drohm
 %------------------------------------------------------------------------
-%------------------------------------------------------------------------
-clear all; close all;clc
+clear; close all; clc
 
-%-Generate a simulated BPSK signal with AWGN
-N  = 4*128;             % number of symbols
-lmess = 4;              % time duration of signal (seconds)
-fcarr = 100;              % carrier frequency (Hz)
-samples = 8;            % samples per symbol
-wgnvar = 0.2;          % variance of added noise (0 to 1)
-plotswitch = 1;         % generate plots 1->plots on, 0->plots off
-[sigout,fs,rb] = bpskgen(N,lmess,fcarr,samples,wgnvar,plotswitch);
+%-Simulated BPSK signal in noise
+N = 4096;               % number of symbols
+lmess = 32;             % time duration of signal (seconds)
+fcarr = 100;            % carrier frequency (Hz)
+samples = 16;           % samples per symbol
+wgnvar = 0.1;           % noise power (signal power is 1)
+[x,fs,rb] = bpskgen(N,lmess,fcarr,samples,wgnvar,1);
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%%  Cyclic Correlation    %%%%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%-The delay product has a spectral line at the symbol rate. The delay
+%-matters. With rectangular pulses, there is no line for a delay of zero or
+%-of a whole symbol. Half a symbol gives the strongest line.
+z = x(1+samples/2:end).*conj(x(1:end-samples/2));
+Z = fftshift(abs(fft(z)))/length(z);
+fz = (0:length(z)-1)*fs/length(z) - fs/2;
+figure
+plot(fz,Z); xlim([0 fs/2]); grid on
+xlabel('Frequency (Hz)'); ylabel('Magnitude')
+title('Spectrum of the Delay Product')
 
-%-Compute non-conjugate cyclic autocorrelation of BPSK signal (2-D)
-y = sigout;               % input signal (complex-valued)
-max_lag = 16;             % number of +/- time lags in correlation
-plotswitch = 1;           % generate plots 1->plots on, 0->plots off
-r_alpha2d = ralpha_2d(y,fcarr,rb,max_lag,fs,plotswitch);
+%-Cyclic autocorrelation
+max_lag = 32;                               % time lags (samples)
+ralpha_2d(x,fcarr,rb,max_lag,fs,1);         % several cyclic frequencies
+ralpha_1d(x,fcarr,rb,max_lag,fs,1);         % the symbol rate only
 
-%-Compute cyclic autocorrelation of BPSK signal (1-D)
-y = sigout;               % input signal (complex-valued)
-max_lag = 16;             % number of +/- time lags in correlation
-plotswitch = 1;           % generate plots 1->plots on, 0->plots off
-r_alpha1d = ralpha_1d(y,fcarr,rb,max_lag,fs,plotswitch);
+%-Spectral correlation ("cyclic spectrum")
+M = 512;                % blocks averaged coherently
+L = 1;                  % records averaged by magnitude
+cyclospec_2d(fs,rb,M,L,1,x);                % several cyclic frequencies
+cyclospec_1d(fs,rb,M,L,1,x);                % the symbol rate only
 
+%-Spectral coherence
+cyclo_coherence_2d(fs,rb,M,1,x);
+cyclo_coherence_1d(fs,rb,M,1,x);
 
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%%  Spectral Correlation  %%%%
-%%%%   "Cyclic Spectrum"    %%%%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-%-Compute time-smoothed spectral correlation (2-D) "cyclic spectrum"
-%-for selected baud rate
-M = 32;                 % coherent averaging
-L = 16;                 % incoherent averaging
-alpha = rb;
-plotswitch = 1;           % generate plots 1->plots on, 0->plots off
-x = sigout(1:end);      % input signals (if x & y then compute cross-scd)
-[~,~,~] = cyclospec_2d(fs,alpha,M,L,plotswitch,x);
-
-%-Compute time-smoothed spectral correlation (1-D) "cyclic spectrum" 
-%-for selected baud rate
-M = 32;                 % coherent averaging
-L = 8;                 % incoherent averaging
-alpha = rb;
-plotswitch = 1;           % generate plots 1->plots on, 0->plots off
-x = sigout(1:end);      % input signals (if x & y then compute cross-scd)
-[scd,~] = cyclospec_1d(fs,alpha,M,L,plotswitch,x);
-
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%%  Spectral Coherence (TBD)   %%%%
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-
-% %-Compute time-smoothed spectral coherence (2-D) "cyclic coherence"
-% %-for selected baud rate
-% M = 32;                 % coherent averaging
-% L = 16;                 % incoherent averaging
-% alpha = rb;
-% x = sigout(1:end);      % input signals (if x & y then compute cross-scd)
-% plotswitch = 1;
-% [scd,~] = cyclo_coherence_2d(fs,alpha,M,L,plotswitch,x);
-
-
-% %-Compute time-smoothed spectral coherence (1-D) ("cyclic spectrum" 
-% %-for selected baud rate
-% M = 32;                 % coherent averaging
-% L = 16;                 % incoherent averaging
-% alpha = rb;
-% x = sigout(1:end);      % input signals (if x & y then compute cross-scd)
-% [~,~] = cyclo_coherence_1d(fs,alpha,M,L,plotswitch,x);
-
-
+%-Conjugate cyclic spectrum, at twice the carrier. Use conj(x) for y.
+cyclospec_1d(fs,2*fcarr,M,L,1,x,conj(x));

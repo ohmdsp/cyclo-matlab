@@ -1,66 +1,40 @@
 function [scd,freqx] = cyclodetect_fs(fs,alpha,M,plotswitch,x,y)
 %
-% Calculates the freqeuncy smoothed cyclic spectrum (also called the 
-% Spectral Correlation Density (SCD) in liturature) for an input baud rate. 
-% The cyclic correlation function and the spectral correlation function are
-% Fourier transform pairs or cyclostationary signals, analogous to the 
-% correlation and power spectraldensity pairs for stationary signals.
-% An important feature of the second-order cyclosta-tionary statistics is 
-% that they contain the phase information about the original signal, unlike
-% the conventional PSD, which is a real-valued function.
-%
-% Notes: 
-% Integration time T should not be greater than coherence (reciprocal
-% of bandwidth). 
-% M should be choosen so that deltaf*T >> 1 (not to exceed bandwidth).
+% Frequency-smoothed cyclic spectrum at one cyclic frequency. It takes one
+% long FFT, and averages the complex products over M neighboring bins. This
+% should agree with the time-smoothed version in cyclodetect_ts.
 %
 % INPUTS:
-% fs            -   Sample frequency for input signals
-% alpha         -   baud rate for analysis
-% M             -   Frequency smoothing factor
-% plotswitch    -   generate plots 1->plots on, 0->plots off
+% fs            -   Sample rate of the input signals (Hz)
+% alpha         -   Cyclic frequency, such as the symbol rate (Hz)
+% M             -   Number of frequency bins averaged
+% plotswitch    -   1 -> plots on, 0 -> plots off
 % x and y       -   Input signals (if both then compute cross-spectra)
-% 
+%
 % OUTPUTS:
-% scd           -   Frequency smoothed spectral correlation density
-% freqx         -   Indices for frequency axis
+% scd           -   Complex spectral correlation
+% freqx         -   Frequency axis (Hz)
 %
 % Author: drohm
 %--------------------------------------------------------------------------
-%--------------------------------------------------------------------------
 
-if nargin < 6
-    y = x;
-end
-N = length(x);              % number of samples for input signal
-Ts = 1/fs;                  % sample period
-t = 0:Ts:N*Ts-Ts;           % time index vector
-Nfft = N;                   % FFT block size
-window = hamming(N)';       % optional window function
+if nargin < 6, y = x; end
+x = x(:).';  y = y(:).';
+N = length(x);
+t = (0:N-1)/fs;
+win = 0.54 - 0.46*cos(2*pi*(0:N-1)/(N-1));      % Hamming window
 
-for cnt=1:M
-    upshft = exp(sqrt(-1)*pi*alpha*t);       
-    dnshft = exp(-sqrt(-1)*pi*alpha*t);      
-    u = x.*upshft;                    % shift signal up 1/2 cyclic freq
-    v = y.*dnshft;                    % shift signal down 1/2 cyclic freq
-    Syx = fftshift(fft(window.*u,Nfft).*conj(fft(window.*v,Nfft)));  
-    Syx_tmp = [zeros(1,M/2), Syx ,zeros(1,M/2)];
-      for ii = 1:N    
-          Smyx(ii) = sum(Syx_tmp(ii:ii+M-1));   % moving average over M frames 
-      end
-    scdyx = Smyx;
-    %cnt = cnt+1;
-end
-scd = 1/(M*N*Ts).*scdyx;       % scale the spectral correlation density
+U = fft(win.*x.*exp(-1i*pi*alpha*t));           % x shifted down by alpha/2
+V = fft(win.*y.*exp( 1i*pi*alpha*t));           % y shifted up by alpha/2
+scd = fftshift(U.*conj(V))/(fs*sum(win.^2));
+scd = conv(scd,ones(1,M)/M,'same');             % average over frequency
+freqx = (0:N-1)*fs/N - fs/2;
+scd(abs(freqx) > (fs-abs(alpha))/2) = 0;        % wrapped around
 
 %-Generate Plots (optional)
 if plotswitch == 1
     figure
-    scd_mag = abs(scd);
-    freqx = -fs/2:fs/(Nfft):fs/2-fs/(Nfft);     % frequency axis vector
-    plot(freqx,scd_mag);
-    grid on; 
-    xlabel('Frequency (Hz)')
-    ylabel('Magnitude')
-    title("Frequency-Smoothed Cyclic Spectrum at Baud Rate = ",+ alpha + " Hz" )     
+    plot(freqx,abs(scd)); grid on; axis tight
+    xlabel('Frequency (Hz)'); ylabel('Magnitude')
+    title(sprintf('Frequency-Smoothed Cyclic Spectrum at \\alpha = %g Hz',alpha))
 end

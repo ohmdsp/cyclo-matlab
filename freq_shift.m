@@ -1,24 +1,16 @@
-function y = freq_shift(fnew,fold,x,fs);
+function y = freq_shift(fnew,fold,x,fs)
 % Author: D.R.Ohm
-% Takes the input data sequence x and frequency shifts it by the 
-% amount (fnew-fold)/fs. The shifted frequency sequence y is returned
+% Moves a signal from center frequency fold to center frequency fnew.
 %
 % INPUTS:
-% fnew - desired center frequency to shift data to
-% fold - center frequency that data in x is currently at
-% x - complex signal data sequence (1 X N) to frequency shift
-% fs - sampling rate of x
+% fnew - desired center frequency (Hz)
+% fold - center frequency that data in x is currently at (Hz)
+% x - complex signal data sequence (row or column)
+% fs - sampling rate of x (Hz)
 %
 % OUTPUTS:
-% y - frequency shifted complex signal data stream
-%
-% -------------------------------------------------------------------------
+% y - frequency shifted complex signal, same shape as x
 % -------------------------------------------------------------------------
 
-% Calculate the difference in frequency between fnew and fold and normalize
-% by fs
-delta_f = (fnew-fold)./fs;
-% Get the length of the signal stream x
-N = length(x);
-% Apply frequency shift
-y = x.*exp(-1i*2*pi*delta_f*(0:(N-1)));
+n = reshape(0:numel(x)-1,size(x));
+y = x.*exp(1i*2*pi*(fnew-fold)/fs*n);
