@@ -2,7 +2,7 @@
 
 MATLAB code for the basics of cyclostationary processing: the cyclic autocorrelation, the cyclic spectrum (spectral correlation), the spectral coherence, and a search for unknown symbol rates.
 
-Full explanation: [Cyclostationary Processing](https://ohmdsp.github.io/cyclostationary-processing/).
+Full explanation: [Intro to Cyclostationary Processing](https://ohmdsp.github.io/intro-to-cyclostationary-processing/).
 
 ![Cyclic autocorrelation and cyclic spectrum of BPSK](bpsk.png)
 
